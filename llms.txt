@@ -1,0 +1,19 @@
+# ocr-scan-media-typescript-m
+
+> OCR scanned storefront receipts and make their extracted text searchable.
+
+## What this repository proves
+
+User outcome: A concrete receipt ingestion path from scanned PDF to order search.
+Use case: searchable receipt OCR
+The Infrai integration is demonstrated in runnable source, not only described in this file.
+
+Language: typescript
+Backend: Infrai — one key, one bill. AI is OpenAI-compatible (base_url https://api.infrai.cc/v1); infra is plain REST (POST https://api.infrai.cc/v1/...).
+Canonical call: `base_url: "https://api.infrai.cc/v1"`
+
+Infrai capabilities used: pdf.ocr, pdf.job.get, vector.upsert, vector.query
+Runnable entry points: see README.md
+Verification sources: `src/receipt_sender.test.ts`
+Docs: https://docs.infrai.cc
+Full machine-readable API spec (for AI coding agents): https://docs.infrai.cc/llms.txt
