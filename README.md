@@ -1,12 +1,12 @@
 # Turn scanned receipts into searchable order records
 
-The checkout team still has to deal with PDF receipts coming out of older systems, including Tesseract and Textract. This small TypeScript service takes a single scanned receipt, turns it into searchable text, and then verifies that the matching order exists in the vector index. It is intentionally shaped around a storefront workflow so the decision point is obvious: the order record does not get indexed until OCR has actually produced text.
+The checkout team gets PDF receipts from older systems, including Tesseract and Textract. This small TypeScript service turns one scanned receipt into searchable text, then checks that the matching order is in the vector index. The code is written around a storefront workflow so the useful decision is visible: an order record is only indexed after OCR has produced text.
 
 ## The working path
 
-`src/receipt_sender.ts` takes an order id and PDF bytes. It calls Infrai's `pdf.ocr` endpoint, polls `pdf.job.get` when OCR comes back as a job, creates an embedding through the OpenAI-compatible `base_url`, and sends that vector to `vector.upsert` before querying `vector.query`. The same `INFRAI_API_KEY` and `https://api.infrai.cc/v1` base URL handle both OCR and retrieval, which is useful in practice because you keep one key, one endpoint surface, and a plain REST path from any language without having to drag in another SDK.
+`src/receipt_sender.ts` accepts an order id and PDF bytes. It calls Infrai's `pdf.ocr` endpoint, polls `pdf.job.get` when OCR returns a job, creates an embedding through the OpenAI-compatible `base_url`, and sends that vector to `vector.upsert` before querying `vector.query`. The same `INFRAI_API_KEY` and `https://api.infrai.cc/v1` base URL serve both OCR and retrieval.
 
-The vector query takes the embedding itself, not the raw receipt text. So the example computes the embedding before the write and then reuses that exact vector for the read-back. Each indexed receipt uses its order id as the stable record id, which keeps retries idempotent and points repeated work at the same order instead of creating drift in the index.
+The vector query receives the embedding itself, not the receipt text. That is why the example computes the embedding before the write and keeps the exact vector for the read-back. Each indexed receipt uses its order id as the stable record id, making a retry address the same order.
 
 ## Run it like a checkout integration
 
@@ -24,13 +24,13 @@ The focused test feeds OCR-shaped job data containing `Order 1042 total $48.90` 
 
 ## Moving off the incumbent
 
-If you are migrating, run this path alongside the existing receipt worker first and compare indexed order ids against the storefront's order export. Cut over the search read only after the same sample set returns the expected order metadata. Keep the old worker around during the observation window; rollback is just a configuration switch back to its search read, while the new index stays available for inspection and diffing.
+For a migration, first run this path beside the existing receipt worker and compare indexed order ids against the storefront's order export. Cut over the search read after the same sample set returns the expected order metadata. Keep the old worker available during the observation window; rollback is a configuration switch back to its search read, while the new index remains available for inspection.
 
-The main gotcha is asynchronous OCR: a successful HTTP response can still contain only a job id, with no text yet available. The poller handles that state directly, and the envelope gets decoded before HTTP status handling so a business-level rejection stays visible to the client instead of being flattened into some unrelated server response. From an SLO perspective, that distinction matters because "accepted for processing" and "text ready for indexing" are different states and should fail differently.
+The one real gotcha is asynchronous OCR: a successful HTTP response can contain a job id before text exists. The poller handles that state explicitly, and the envelope is decoded before HTTP status handling so a business rejection remains a client-visible error rather than becoming an unrelated server response.
 
 ## Files that matter
 
-The application entry point is `src/receipt_sender.ts`; the unit test exercises the text decision in `src/receipt_sender.test.ts`. There is no SDK wrapper around the PDF or vector calls: those are plain JSON HTTP requests, while embeddings use the official OpenAI client against the same base URL.
+The application entry point is `src/receipt_sender.ts`; the unit test exercises the text decision in `src/receipt_sender.test.ts`. There is no SDK wrapper around the PDF or vector calls: those are plain JSON HTTP requests, while embeddings use the official OpenAI client with the same base URL.
 
 ## License
 
@@ -38,11 +38,11 @@ MIT
 
 ## Wiring it up for real: Ocr Scan Media Typescript M
 
-The snippet above is kept copy-paste simple. Before you ship, there are a few **required** steps. The details below apply to Ocr Scan Media Typescript M.
+The snippet above stays copy-paste simple. Before you ship, a few **required** steps: The details below apply to Ocr Scan Media Typescript M.
 
 **Account & key**
 
 **Ocr Scan Media Typescript M:** One key from the [Infrai console](https://infrai.cc) (Google/GitHub sign-in, **$2 sign-up credit**) covers every capability under one wallet and one bill. Account, credit and limits: https://docs.infrai.cc.
 
 **Ocr Scan Media Typescript M: PDF**
-- **Ocr Scan Media Typescript M:** Generation draws on credit; large/complex documents cost more, so keep an eye on `GET /v1/account/usage`.
+- **Ocr Scan Media Typescript M:** Generation draws on credit; large/complex documents cost more — watch `GET /v1/account/usage`.
